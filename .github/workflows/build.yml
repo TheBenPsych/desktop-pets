@@ -1,0 +1,68 @@
+# Builds DesktopPets.exe on a real Windows computer in the cloud (GitHub Actions),
+# checks that it starts, and attaches it to a Release when a version tag is pushed.
+name: Build Windows app
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PyInstaller
+        run: pip install pyinstaller==6.*
+
+      - name: Build DesktopPets.exe
+        run: >
+          pyinstaller --noconfirm --onefile --windowed
+          --name DesktopPets --icon icon.ico
+          --add-data "pets/assets;pets/assets"
+          desktop_pets.py
+
+      - name: Smoke test (start the app, take a screenshot, check it closes cleanly)
+        shell: pwsh
+        run: |
+          $env:APPDATA = "$env:RUNNER_TEMP\appdata"
+          New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
+          $p = Start-Process -FilePath dist\DesktopPets.exe -ArgumentList "--selftest" -PassThru
+          Start-Sleep -Seconds 4
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("dist\screenshot.png")
+          $p.WaitForExit(30000) | Out-Null
+          if (-not $p.HasExited) { $p.Kill(); throw "App did not close" }
+          if ($p.ExitCode -ne 0) { throw "App crashed (exit code $($p.ExitCode))" }
+          Write-Host "Smoke test passed"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DesktopPets-windows
+          path: |
+            dist/DesktopPets.exe
+            dist/screenshot.png
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/DesktopPets.exe \
+            --title "Desktop Pets ${GITHUB_REF_NAME}" \
+            --notes "Download **DesktopPets.exe** below and double-click it. See the README for step-by-step help."
