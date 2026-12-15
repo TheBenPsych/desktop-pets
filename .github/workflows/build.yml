@@ -1,11 +1,10 @@
 # Builds DesktopPets.exe on a real Windows computer in the cloud (GitHub Actions),
-# checks that it starts, and attaches it to a Release when a version tag is pushed.
+# checks that it starts, and publishes a Release whenever the number in VERSION changes.
 name: Build Windows app
 
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -57,12 +56,17 @@ jobs:
             dist/DesktopPets.exe
             dist/screenshot.png
 
-      - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish release (when VERSION has a new number)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/DesktopPets.exe \
-            --title "Desktop Pets ${GITHUB_REF_NAME}" \
-            --notes "Download **DesktopPets.exe** below and double-click it. See the README for step-by-step help."
+          V="v$(tr -d '[:space:]' < VERSION)"
+          if gh release view "$V" >/dev/null 2>&1; then
+            echo "Release $V already exists, nothing to publish."
+          else
+            gh release create "$V" dist/DesktopPets.exe --target "$GITHUB_SHA" \
+              --title "Desktop Pets $V" \
+              --notes "Download **DesktopPets.exe** below and double-click it. See the README for step-by-step help."
+          fi

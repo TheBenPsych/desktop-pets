@@ -39,5 +39,5 @@ If something goes wrong, an `error.log` appears in that same folder.
 - `desktop_pets.py` starts the app (Python 3.12 + tkinter, no other libraries).
 - `pets/pet.py` is one pet's brain and movement; `pets/app.py` is the app and setup window.
 - `tools/make_sprites.py` draws all the pixel art (needs Pillow) into `pets/assets/`.
-- GitHub Actions builds `DesktopPets.exe` on Windows for every push, and attaches it
-  to a Release whenever a `v*` tag is pushed.
+- GitHub Actions builds `DesktopPets.exe` on Windows for every push, and publishes a
+  Release whenever the number in `VERSION` changes.
