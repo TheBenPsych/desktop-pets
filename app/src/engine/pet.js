@@ -179,7 +179,7 @@ export class Pet {
 
   // ---------------------------------------------------------------- animation
   update(dt) {
-    dt = Math.min(dt, 0.05); this.t += dt; this.actionT += dt;
+    dt = Math.min(Math.max(dt, 1e-4), 0.05); this.t += dt; this.actionT += dt;
     const t = this.t, c = this.cur, dog = this.kind === 'dog', J = this.J;
     this.speed += ((this.wantSpeed || 0) - this.speed) * (1 - Math.exp(-dt * 5));
     // turn towards the wanted heading, always swinging past the viewer

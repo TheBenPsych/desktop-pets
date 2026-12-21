@@ -181,6 +181,7 @@ const cat = {
         k = mix(k, rim, 1 - smoothstep(de, 0.026, 0.031));
         amt *= smoothstep(de, 0.032, 0.045);
         len *= smoothstep(de, 0.028, 0.055) * 0.9 + 0.1;
+        len *= smoothstep(Math.hypot(p.x - this.nose.at[0], p.y - this.nose.at[1], p.z * 0.75), 0.011, 0.022) * 0.95 + 0.05;
         k = mix(k, c.white ? white : belly, Math.max(T('muzzle') * 1.2, smoothstep(0.482 - p.y, 0, 0.02) * smoothstep(p.x, 0.36, 0.41)));
         if (c.white) k = mix(k, white, smoothstep(0.014 - az, 0, 0.008) * smoothstep(p.x, 0.4, 0.42));
         const inner = T('ear') * smoothstep(n.x + n.z * Math.sign(p.z) * 0.2, 0.25, 0.7) * smoothstep(p.y, 0.588, 0.605);

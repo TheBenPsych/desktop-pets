@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Desktop Pets</title>
+<style>
+@font-face{font-family:Fredoka;src:url(/assets/fredoka.woff2);font-weight:300 700}
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;font:500 15px/1.3 Fredoka,"Segoe UI",sans-serif;color:#0f2f2b;user-select:none}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.tag{position:absolute;left:0;top:0;padding:3px 12px;border-radius:14px;background:#fff;box-shadow:0 2px 8px #0003;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+.tag.on{opacity:1}
+.heart,.z{position:absolute;pointer-events:none;animation:up 1.6s ease-out forwards}
+.heart{width:22px;height:20px}.z{font-weight:700;font-size:20px;color:#fff;-webkit-text-stroke:3px #2c6f97;paint-order:stroke fill;animation-duration:2.8s}
+@keyframes up{from{transform:translate(-50%,0) scale(.4)}30%{opacity:1}to{transform:translate(calc(-50% + var(--dx)),-90px) scale(1.1);opacity:0}}
+#menu{position:absolute;width:250px;background:#fff;border-radius:22px;padding:14px;box-shadow:0 10px 34px #0005;display:none}
+#menu.on{display:block}
+#menu h2{font-size:20px;margin:0 4px 10px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#menu .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#menu button{font:inherit;border:0;border-radius:14px;min-height:42px;padding:0 10px;background:#d8f0ea;color:inherit;cursor:pointer}
+#menu button:hover{background:#ffd479}#menu .plain{background:#f0f0ec}
+#menu p{margin:12px 4px 6px;font-size:14px;color:#3d5f5a}
+</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script></head>
+<body><div id="menu" role="menu"></div><script type="module" src="desktop.js"></script></body></html>

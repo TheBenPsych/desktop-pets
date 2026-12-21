@@ -100,7 +100,7 @@ export function eyeMaterial({ iris, iris2, slit, size }) {
         vec3 N = normalize(vN), V = normalize(vV);
         vec3 H = normalize(normalize(KEY) + V);
         c += vec3(1.) * smoothstep(.955, .975, dot(N, H)) * 1.1;
-        c += vec3(.6,.75,.95) * smoothstep(.90, .99, dot(N, normalize(vec3(.45,-.35,.75)))) * .03;
+        c += vec3(.6,.75,.95) * smoothstep(.90, .99, dot(N, normalize(vec3(.45,-.35,.75)))) * .008;
         gl_FragColor = vec4(c, 1.);
         #include <colorspace_fragment>
       }`,

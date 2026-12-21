@@ -1,43 +1,35 @@
-# 🐾 Desktop Pets
+# Desktop Pets
 
-Little pixel-art pets that live on your Windows desktop. They walk along the
-bottom of your screen, take naps, get the zoomies, and you can pick them up.
+Three furry 3D pets that live on your Windows desktop: a Labrador (black or chocolate), a Tabby and an orange American Shorthair. They walk around, climb onto your windows, nap, chase your mouse and play with toys.
 
-![Sprites](docs/sprite_preview.png)
+![The three pets](docs/pets.jpg)
 
-## How to run it (no coding needed)
+## Install it (no coding needed)
 
-1. Go to the **[Releases page](../../releases/latest)** of this project.
-2. Under **Assets**, click **DesktopPets.exe** to download it.
-3. Open your **Downloads** folder and double-click **DesktopPets.exe**.
-4. If Windows shows a blue box saying *"Windows protected your PC"*, click
-   **More info**, then **Run anyway**. (This happens because the app is new and
-   not "signed" by a big company. It's safe: it's built straight from this code.)
-5. Pick a coat colour, type a name, click **Let's go!**
+1. Open the [latest release](../../releases/latest).
+2. Under **Assets**, click **DesktopPets-Setup.exe**.
+3. Double-click the downloaded file. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**. Windows shows this for apps without a paid signing certificate.
+4. Name your pets and click **Let them out**.
 
-### Things you can do
-| Action | What happens |
+## Things you can do
+
+| Do this | What happens |
 | --- | --- |
-| **Click** your dog | Says hi with a little hop (wakes it up if napping) |
-| **Click and drag** | Pick your dog up and drop it anywhere |
-| **Hover** | Shows its name tag |
-| **Right-click** | Menu: rename, change coat colour, nap, zoomies, quit |
+| Click a pet, or rub the mouse over it | You stroke it |
+| Drag a pet | Pick it up, then drop or throw it |
+| Right-click a pet | Feed it, toss a toy, send it to nap, open settings |
+| Drag a toy and let go | Throw it |
+| Right-click a toy | Put it away |
+| Click the icon near the clock | Change names, coats, size and settings |
 
-Your pet's name and colour are saved in `%APPDATA%\DesktopPets\settings.json`.
-If something goes wrong, an `error.log` appears in that same folder.
+To remove the app, use Windows **Settings > Apps**.
 
-## The plan
+## How it is built
 
-- [x] **Stage 1:** one Labrador walking on screen + naming it
-- [ ] **Stage 2:** both cats (Tabby + orange American Shorthair), moods (nap / walk / play)
-- [ ] **Stage 3:** chase the mouse cursor, sit and nap on top of windows
-- [ ] **Stage 4:** petting, feeding, throwing toys (bones, chew toys, catnip toys)
-- [ ] **Stage 5:** easy installer, start with Windows, polish
-
-## For developers
-
-- `desktop_pets.py` starts the app (Python 3.12 + tkinter, no other libraries).
-- `pets/pet.py` is one pet's brain and movement; `pets/app.py` is the app and setup window.
-- `tools/make_sprites.py` draws all the pixel art (needs Pillow) into `pets/assets/`.
-- GitHub Actions builds `DesktopPets.exe` on Windows for every push, and publishes a
-  Release whenever the number in `VERSION` changes.
+- `app/src/engine`: the 3D pets. `species.js` is their anatomy and coats, `sculpt.js` turns that into skin, `materials.js` draws fur and eyes, `poses.js` and `pet.js` animate them, `toys.js` makes toys.
+- `app/src/desktop`: the see-through desktop layer. `world.js` holds gravity, window tops and what the pets decide to do.
+- `app/src/home`: the naming and settings screen.
+- `app/src/main`: the Electron app. It reads window positions so pets can sit on them, never window titles or contents.
+- `app/src/preview`: the browser preview.
+- To run it from code: `cd app`, `npm install`, `npm start`.
+- GitHub Actions builds, installs and tests the app on Windows. A new version number in `app/package.json` publishes a release.

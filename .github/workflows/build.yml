@@ -1,11 +1,10 @@
-# Builds DesktopPets.exe on a real Windows computer in the cloud (GitHub Actions),
-# checks that it starts, and publishes a Release whenever the number in VERSION changes.
+# Builds the Desktop Pets installer on a real Windows computer in the cloud, installs it,
+# starts it, checks that the pets run, and publishes a Release when the version is new.
 name: Build Windows app
 
 on:
   push:
-    branches: [main]
-  pull_request:
+    branches: [main, redesign-3d]
   workflow_dispatch:
 
 permissions:
@@ -14,59 +13,61 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: app
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: "3.12"
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Build the installer
+        run: npx electron-builder --win --publish never
 
-      - name: Install PyInstaller
-        run: pip install pyinstaller==6.*
-
-      - name: Build DesktopPets.exe
-        run: >
-          pyinstaller --noconfirm --onefile --windowed
-          --name DesktopPets --icon icon.ico
-          --add-data "pets/assets;pets/assets"
-          desktop_pets.py
-
-      - name: Smoke test (start the app, take a screenshot, check it closes cleanly)
+      - name: Install it, start it and check the pets
         shell: pwsh
         run: |
-          $env:APPDATA = "$env:RUNNER_TEMP\appdata"
-          New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
-          $p = Start-Process -FilePath dist\DesktopPets.exe -ArgumentList "--selftest" -PassThru
-          Start-Sleep -Seconds 4
+          Start-Process dist\DesktopPets-Setup.exe -ArgumentList "/S" -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "Desktop Pets.exe" | Select-Object -First 1
+          if (-not $exe) { throw "The installer did not install the app" }
+          Get-Process "Desktop Pets" -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Process notepad; Start-Sleep 3
+          $env:PETS_SHOTS = "$PWD\shots"
+          $p = Start-Process $exe.FullName -ArgumentList "--selftest" -PassThru
+          Start-Sleep 30
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-          $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          $bmp.Save("dist\screenshot.png")
-          $p.WaitForExit(30000) | Out-Null
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $bmp.Save("$PWD\shots\screen.png")
+          $p.WaitForExit(90000) | Out-Null
+          Get-ChildItem $env:TEMP -Recurse -Filter error.log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName }
           if (-not $p.HasExited) { $p.Kill(); throw "App did not close" }
-          if ($p.ExitCode -ne 0) { throw "App crashed (exit code $($p.ExitCode))" }
-          Write-Host "Smoke test passed"
+          if (Test-Path shots\report.json) { Get-Content shots\report.json }
+          if ($p.ExitCode -ne 0) { throw "App failed its check (exit code $($p.ExitCode))" }
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: DesktopPets-windows
-          path: |
-            dist/DesktopPets.exe
-            dist/screenshot.png
+      - name: Keep the test pictures on the test-pictures branch
+        if: always()
+        shell: bash
+        run: |
+          [ -d shots ] || exit 0
+          mkdir "$RUNNER_TEMP/pics" && cp shots/* "$RUNNER_TEMP/pics/" && cd "$RUNNER_TEMP/pics"
+          git init -q -b test-pictures && git add . && git -c user.name="github-actions" -c user.email="actions@github.com" commit -qm "Pictures from the latest Windows test"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" test-pictures
 
-      - name: Publish release (when VERSION has a new number)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Publish release (when the version in app/package.json is new)
+        if: github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          V="v$(tr -d '[:space:]' < VERSION)"
-          if gh release view "$V" >/dev/null 2>&1; then
-            echo "Release $V already exists, nothing to publish."
-          else
-            gh release create "$V" dist/DesktopPets.exe --target "$GITHUB_SHA" \
-              --title "Desktop Pets $V" \
-              --notes "Download **DesktopPets.exe** below and double-click it. See the README for step-by-step help."
+          V="v$(node -p "require('./package.json').version")"
+          if gh release view "$V" >/dev/null 2>&1; then echo "Release $V already exists."; else
+            gh release create "$V" dist/DesktopPets-Setup.exe --target "$GITHUB_SHA" --title "Desktop Pets $V" \
+              --notes "Download **DesktopPets-Setup.exe** below and double-click it. The README has step-by-step help."
           fi
