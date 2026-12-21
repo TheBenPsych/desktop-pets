@@ -1,0 +1,10 @@
+<!doctype html><body style="margin:0;background:#cfd8dc"><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three'; import { Pet } from '../engine/pet.js';
+const W=1400,H=460,r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);r.setClearColor('#d9d2c5');document.body.append(r.domElement);
+window.shot=(list,{q=1,cols=4,yaw=0,dt=2,dist=1,tilt=.14,h=H}={})=>{ r.setSize(W,h); r.setScissorTest(true);r.clear(); const rows=Math.ceil(list.length/cols),cw=W/cols,ch=h/rows;
+ list.forEach((o,i)=>{ const s=new THREE.Scene(),p=new Pet({...o,quality:q}); p.viewYaw=o.yaw??yaw; if(o.look)p.look=new THREE.Vector3(...o.look); p.do(o.act||'stand'); p.move(o.dir??1,o.v||0); for(let k=0;k<(o.time??dt)*30;k++)p.update(1/30); s.add(p.group);
+  const d=o.dist??dist, c=o.at||(p.kind=='dog'?[-.05,.48]:[-.1,.33]), sz=(p.kind=='dog'?.62:.46)*d, a=cw/ch, cam=new THREE.OrthographicCamera(-sz*a,sz*a,sz,-sz,.1,20); cam.position.set(c[0],c[1]+Math.sin(tilt)*5,5*Math.cos(tilt)); cam.lookAt(c[0],c[1],0);
+  const x=(i%cols)*cw,y=h-(Math.floor(i/cols)+1)*ch; r.setViewport(x,y,cw,ch); r.setScissor(x,y,cw,ch); r.render(s,cam); }); return r.domElement.toDataURL('image/jpeg',.9); };
+window.ready=1;
+</script></body>

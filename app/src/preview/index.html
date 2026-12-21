@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop Pets in 3D</title>
+<meta name="claude:search" content="An interactive 3D preview of three furry desktop pets: a Labrador in black or chocolate, a tabby cat and an orange American Shorthair. Pick a pet, choose what it does (walk, run, sit, nap, play), drag to turn the view and click a pet to stroke it. Bright teal stage with rounded lettering. Virtual pet, model viewer, character animation demo.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#7ecab8,#2c7f76);--floor:light-dark(#5fb5a2,#226a62);--ink:light-dark(#0f2f2b,#f1fbf8);--btn:light-dark(#ffffff,#0f3f3a);--on:light-dark(#0f2f2b,#ffd479);--onink:light-dark(#ffffff,#1c1608)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 Fredoka,"Trebuchet MS",sans-serif;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+header{padding:18px max(4vw,16px) 0;position:relative;z-index:1;pointer-events:none}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.05;margin:0;font-weight:600}
+p{margin:6px 0 0;max-width:52ch}
+main{position:relative}
+canvas{position:absolute;inset:-90px 0 0;width:100%;height:calc(100% + 90px);touch-action:none;cursor:grab}
+#load{position:absolute;inset:0;display:grid;place-content:center;gap:10px;text-align:center}
+#load i{display:block;width:220px;height:10px;border-radius:9px;background:var(--floor)}#load b{display:block;height:100%;width:4%;border-radius:9px;background:var(--on)}
+.heart{position:absolute;width:26px;height:24px;pointer-events:none;animation:up 1.5s ease-out forwards}
+@keyframes up{from{transform:translate(-50%,0) scale(.4)}30%{opacity:1}to{transform:translate(calc(-50% + var(--dx)),-110px) scale(1.1);opacity:0}}
+footer{padding:14px max(4vw,16px) 18px;background:var(--floor);display:grid;gap:10px;position:relative}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:var(--btn);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--on);color:var(--onink)}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media(max-width:600px){button{padding:0 13px;font-size:15px}}
+@media(prefers-reduced-motion:reduce){.heart{animation-duration:.01s}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.module.js"}}</script>
+</head>
+<body>
+<header><h1>Desktop Pets in 3D</h1><p>Drag to look around. Move your mouse and they watch it. Click a pet to stroke it.</p></header>
+<main id="stage"><div id="load"><span id="loadText">Brushing the fur</span><i><b id="bar"></b></i></div></main>
+<footer><div class="row" id="who" role="group" aria-label="Pet"></div><div class="row" id="what" role="group" aria-label="Action"></div></footer>
+<script type="module">
+import * as THREE from 'three';
+import { Pet, prepare } from './engine/pet.js';
+const $ = (i) => document.getElementById(i), stage = $('stage');
+const wait = () => new Promise((r) => setTimeout(r, 30));
+const fail = () => { $('loadText').textContent = 'This browser could not start 3D graphics. Try Chrome or Edge on a computer.'; };
+
+async function start() {
+  await wait(); prepare('dog'); $('bar').style.width = '55%';
+  await wait(); prepare('cat'); $('bar').style.width = '95%'; await wait();
+  const gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
+  const pets = [
+    new Pet({ breed: 'lab', coat: 'chocolate' }), new Pet({ breed: 'tabby' }), new Pet({ breed: 'orange' }),
+  ];
+  const home = [-0.85, 0.42, 1.25], depth = [-0.25, 0.28, -0.12];
+  pets.forEach((p, i) => { p.x = home[i]; p.dir = i === 2 ? -1 : 1; p.next = 2 + i * 1.7; p.mode = 'auto'; scene.add(p.group); p.group.position.z = depth[i]; });
+  pets[0].do('sit'); pets[1].do('stand'); pets[2].do('sit'); pets[2].move(-1, 0); pets[2].heading = Math.PI;
+  // floor marks, so you can see how far they walk
+  const dots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.02, 12), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.22, color: '#0f2f2b' }), 500), m = new THREE.Matrix4();
+  for (let i = 0; i < 500; i++) m.makeRotationX(-Math.PI / 2).setPosition(((i % 50) - 25) * 0.3 + (Math.floor(i / 50) % 2) * 0.15, 0, (Math.floor(i / 50) - 6) * 0.3), dots.setMatrixAt(i, m);
+  dots.renderOrder = -2; scene.add(dots);
+  stage.append(gl.domElement); $('load').remove();
+
+  let sel = -1, yaw = 0.35, pitch = 0.13, dist = 1; const focus = new THREE.Vector3(0.1, 0.42, 0);
+  const NAMES = ['Labrador', 'Tabby', 'Orange Shorthair'];
+  const ACTS = { auto: 'Let them be', stand: 'Stand', walk: 'Walk', run: 'Run', sit: 'Sit', lie: 'Lie down', sleep: 'Nap', play: 'Play', groom: 'Wash', stretch: 'Stretch' };
+  const setMode = (p, a) => {
+    p.mode = a; p.next = 0; if (a === 'auto') return;
+    if (a === 'walk' || a === 'run') { p.do('stand'); p.move(p.dir, a === 'run' ? (p.kind === 'dog' ? 2.3 : 1.7) : (p.kind === 'dog' ? 0.6 : 0.4)); } else { p.do(a); p.move(0, 0); }
+  };
+  const draw = () => {
+    $('who').innerHTML = ['All three', ...NAMES].map((n, i) => `<button id="w${i}" aria-pressed="${sel === i - 1}">${n}</button>`).join('')
+      + (sel < 1 ? `<button id="coat">${pets[0].coat === 'black' ? 'Make the Lab chocolate' : 'Make the Lab black'}</button>` : '');
+    const now = sel < 0 ? pets[0].mode : pets[sel].mode, same = sel >= 0 || pets.every((p) => p.mode === now);
+    $('what').innerHTML = Object.entries(ACTS).filter(([k]) => !(sel <= 0 && (k === 'groom' || k === 'stretch'))).map(([k, n]) => `<button id="a-${k}" aria-pressed="${same && now === k}">${n}</button>`).join('');
+  };
+  document.querySelector('footer').addEventListener('click', (e) => {
+    const id = e.target.id; if (!id) return;
+    if (id === 'coat') pets[0].setCoat(pets[0].coat === 'black' ? 'chocolate' : 'black');
+    else if (id[0] === 'w') sel = +id[1] - 1;
+    else if (id[0] === 'a') (sel < 0 ? pets : [pets[sel]]).forEach((p) => setMode(p, id.slice(2)));
+    draw(); $(id)?.focus();
+  });
+  draw();
+
+  // mouse: drag turns the view, a click strokes the pet under it
+  const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), plane = new THREE.Plane(), look = new THREE.Vector3(); let down = null, seen = -1e9;
+  const point = (e) => { const r = gl.domElement.getBoundingClientRect(); mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2); };
+  addEventListener('pointermove', (e) => { point(e); seen = performance.now(); if (down) { yaw = down.yaw - (e.clientX - down.x) * 0.008; pitch = THREE.MathUtils.clamp(down.pitch + (e.clientY - down.y) * 0.005, 0.02, 0.9); } });
+  gl.domElement.addEventListener('pointerdown', (e) => { point(e); down = { x: e.clientX, y: e.clientY, yaw, pitch }; });
+  addEventListener('pointerup', (e) => {
+    if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); down = null; if (moved > 6) return;
+    let best = null, bd = 1e9; ray.setFromCamera(mouse, cam);
+    for (const p of pets) for (const b of ['head', 'chest', 'spine1', 'pelvis']) { const w = p.bone[b].getWorldPosition(new THREE.Vector3()), d = ray.ray.distanceToPoint(w); if (d < (p.kind === 'dog' ? 0.22 : 0.16) && d < bd) { bd = d; best = p; } }
+    if (!best) return;
+    best.happy = 1; best.love = 2.6; best.move(0, 0); best.do('love');
+    for (let i = 0; i < 4; i++) setTimeout(() => { const v = best.headPoint().project(cam), h = document.createElement('div'); h.className = 'heart'; h.style.cssText = `left:${(v.x + 1) * 50}%;top:${(1 - v.y) * 50 - 14}%;--dx:${(Math.random() - 0.5) * 70}px`; h.innerHTML = '<svg viewBox="0 0 26 24"><path fill="#ff5a6e" d="M13 23C4 16 0 12 0 7a6.5 6.5 0 0 1 13-2 6.5 6.5 0 0 1 13 2c0 5-4 9-13 16z"/></svg>'; stage.append(h); setTimeout(() => h.remove(), 1500); }, i * 220);
+  });
+  gl.domElement.addEventListener('wheel', (e) => { e.preventDefault(); dist = THREE.MathUtils.clamp(dist * (1 + e.deltaY * 0.001), 0.45, 1.8); }, { passive: false });
+
+  const size = () => { const r = gl.domElement.getBoundingClientRect(); const w = stage.clientWidth, h = stage.clientHeight + 90; gl.setPixelRatio(Math.min(devicePixelRatio * 1.25, 2)); gl.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+  const watch = new ResizeObserver(size); watch.observe(stage); size();
+
+  const pick = (p) => {
+    const dog = p.kind === 'dog', r = Math.random();
+    const list = dog ? [['walk', 3], ['run', 2], ['sit', 4], ['play', 3], ['stand', 2], ['lie', 5], ['sleep', 6]] : [['walk', 3], ['sit', 5], ['groom', 6], ['play', 6], ['lie', 5], ['sleep', 9], ['stretch', 2.5], ['stand', 2]];
+    const [a, t] = list[Math.floor(r * list.length)]; const keep = 'auto'; setMode(p, a); p.mode = keep; p.next = t * (0.8 + Math.random() * 0.6);
+  };
+  let last = performance.now(), slow = 0, q = 1;
+  gl.setAnimationLoop((now) => {
+    const raw = (now - last) / 1000, dt = Math.min(raw, 0.05); last = now;
+    slow = raw > 0.028 && raw < 0.5 ? slow + 1 : Math.max(0, slow - 0.5); if (slow > 30 && q > 0.45) { q -= 0.18; slow = 0; pets.forEach((p) => p.setQuality(q)); }
+    const want = new THREE.Vector3(0.12, 0.5, 0), solo = sel >= 0 ? pets[sel] : null;
+    pets.forEach((p, i) => {
+      if (p.love > 0) { p.love -= dt; if (p.love <= 0) setMode(p, p.mode); }
+      else if (p.mode === 'auto') { p.next -= dt; if (p.next <= 0) pick(p); }
+      p.x += p.speed * Math.cos(p.heading) * dt;
+      const R = solo === p ? 2.2 : 0.55; if (p.x > home[i] + R && p.dir > 0) p.move(p.dir = -1, p.wantSpeed); if (p.x < home[i] - R && p.dir < 0) p.move(p.dir = 1, p.wantSpeed);
+      p.group.position.x = p.x;
+      if (now - seen < 6000) { cam.getWorldDirection(plane.normal); plane.setFromNormalAndCoplanarPoint(plane.normal, new THREE.Vector3(p.x, 0.4, 0).addScaledVector(plane.normal, -0.7)); ray.setFromCamera(mouse, cam); p.look = ray.ray.intersectPlane(plane, look) ? look.clone() : null; } else p.look = null;
+      p.update(dt); p.group.visible = !solo || solo === p;
+    });
+    if (solo) want.set(solo.x, solo.kind === 'dog' ? 0.46 : 0.3, solo.group.position.z);
+    focus.lerp(want, 1 - Math.exp(-dt * 6));
+    const wide = solo ? (solo.kind === 'dog' ? 1.75 : 1.2) : 3.3, d = Math.max(wide / cam.aspect, solo ? wide * 0.86 : 1.75) / 0.46 * dist;
+    cam.position.set(focus.x + Math.sin(yaw) * Math.cos(pitch) * d, focus.y + Math.sin(pitch) * d, focus.z + Math.cos(yaw) * Math.cos(pitch) * d); cam.lookAt(focus);
+    gl.render(scene, cam);
+  });
+  window.demo = { pets, setMode, view: (y, p2) => { yaw = y; pitch = p2; }, pick: (i) => { sel = i; draw(); }, gl };
+}
+start().catch((e) => { console.error(e); fail(); });
+</script>
+</body>
+</html>
