@@ -35,10 +35,12 @@ jobs:
           $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "Desktop Pets.exe" | Select-Object -First 1
           if (-not $exe) { throw "The installer did not install the app" }
           Get-Process "Desktop Pets" -ErrorAction SilentlyContinue | Stop-Process -Force
-          Start-Process notepad; Start-Sleep 3
+          $n = Start-Process notepad -PassThru; Start-Sleep 4; $n.Refresh()
+          Add-Type -Name W -Namespace T -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int hh, bool r);'
+          [T.W]::MoveWindow((Get-Process notepad | Select-Object -First 1).MainWindowHandle, 200, 330, 620, 280, $true) | Out-Null
           $env:PETS_SHOTS = "$PWD\shots"
           $p = Start-Process $exe.FullName -ArgumentList "--selftest" -PassThru
-          Start-Sleep 30
+          Start-Sleep 33
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height

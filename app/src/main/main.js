@@ -139,12 +139,19 @@ async function selftest() {
   openHome(); await wait(15000);
   const homeInfo = await home.webContents.executeJavaScript('window.homeReport()');
   fs.writeFileSync(path.join(out, 'home.png'), (await home.webContents.capturePage()).toPNG());
-  home.close(); openDesk(); await wait(20000);
+  home.close(); openDesk(); await wait(12000);
+  // skip ahead a few seconds, then ask a cat to climb onto the open window
+  await desk.webContents.executeJavaScript(`{ const w = window.world, run = (n) => { for (let i = 0; i < n; i++) w.update(1 / 40); };
+    run(160); const cat = w.pets[1]; if (w.ledges.length > 1) { w.climb(cat); for (let i = 0; i < 700 && cat.on === w.ledges[0]; i++) run(1); run(60); }
+    w.toss('bear', w.pets[0]); run(50); window.climbed = !!cat.on && cat.on.id !== 'floor'; }`);
+  await wait(9000);
   const report = await desk.webContents.executeJavaScript('window.report()');
   fs.writeFileSync(path.join(out, 'desk.png'), (await desk.webContents.capturePage()).toPNG());
   let wins = -1; if (process.platform === 'win32') wins = listWindows().length;
+  report.climbed = await desk.webContents.executeJavaScript('window.climbed');
   console.log('SELFTEST', JSON.stringify({ homeInfo, report, wins }));
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ homeInfo, report, wins }));
   if (!homeInfo.ok || report.pets !== 3 || report.frames < 5) return fail('pets did not run');
+  if (process.platform === 'win32' && !report.climbed) return fail('no pet could stand on a window');
   quitting = true; app.exit(0);
 }
