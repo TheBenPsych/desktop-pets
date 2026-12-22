@@ -82,6 +82,7 @@ bridge.onLedges((l) => world.setLedges(l));
 bridge.onPause((v) => { paused = v; });
 bridge.onSettings((d) => world.configure(d));
 bridge.onCommand((c) => world.command(c));
+bridge.ready();
 
 let last = performance.now(), slow = 0, q = 1;
 function step(dt) { world.update(dt); gl.render(world.scene, cam); drawTags(); frames++; }

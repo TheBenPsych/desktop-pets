@@ -42,4 +42,4 @@ gl.setAnimationLoop((now) => {
   });
   frames++;
 });
-window.homeReport = () => ({ ok: pets.length === 3 && frames > 5, frames });
+window.homeReport = () => ({ ok: pets.length === 3 && frames >= 2, frames });

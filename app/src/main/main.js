@@ -17,7 +17,7 @@ const DEFAULTS = {
     { breed: 'orange', coat: 'orange', name: '', on: true },
   ],
 };
-let data, desk, home, tray, timer, quitting = false;
+let data, desk, home, tray, timer, quitting = false, resend = true;
 
 app.commandLine.appendSwitch('enable-unsafe-swiftshader'); // lets computers without a graphics card run it too
 if (SELFTEST) app.setPath('userData', path.join(app.getPath('temp'), 'desktop-pets-selftest'));
@@ -71,7 +71,7 @@ function openDesk() {
       const wins = listWindows(), full = isFullscreen(wins, d.bounds);
       if (full !== hidden && !SELFTEST) { hidden = full; hidden ? desk.hide() : desk.showInactive(); desk.webContents.send('pause', hidden); }
       const list = ledges(wins, area, 90), s = JSON.stringify(list);
-      if (s !== last) { last = s; desk.webContents.send('ledges', list); }
+      if (s !== last || resend) { last = s; resend = false; desk.webContents.send('ledges', list); }
     } catch (e) { fail(e); n = -1e9; } // pets still work on the floor without this
   }, 33);
 }
@@ -113,6 +113,7 @@ ipcMain.handle('save', (_, d) => {
   if (home) home.close();
 });
 ipcMain.on('interactive', (_, on) => desk && desk.setIgnoreMouseEvents(!on, { forward: true }));
+ipcMain.on('ready', () => { resend = true; }); // the desktop page has loaded and can now listen
 ipcMain.on('home', openHome);
 ipcMain.on('quit', () => { quitting = true; app.quit(); });
 
