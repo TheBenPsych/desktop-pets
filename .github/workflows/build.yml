@@ -4,7 +4,7 @@ name: Build Windows app
 
 on:
   push:
-    branches: [main, redesign-3d]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
